@@ -16,7 +16,7 @@ model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 MEMORY_FILE = "ai_memory.json"
 DEVTO_BASE = "https://dev.to" + "/api/articles"
-HASHNODE_GQL = "https://hashnode.com"
+HASHNODE_GQL = "https://gql." + "hashnode.com"
 
 # 2. LOAD MEMORY & STRICT $1 LOSS KILL-SWITCH
 def load_memory():
