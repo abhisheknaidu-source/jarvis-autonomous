@@ -13,6 +13,7 @@ model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 MEMORY_FILE = "ai_memory.json"
 APPROVAL_FILE = "APPROVAL_NEEDED.txt"
+DEVTO_BASE = "https://dev.to" + "/api/articles"
 
 # 2. LOAD MEMORY & STRICT SURVIVAL / LOSS CHECK
 def load_memory():
@@ -42,7 +43,7 @@ if (memory["total_earned_usd"] - memory["total_spent_usd"]) <= -1.0 or not memor
 # 3. CHECK LIVE ANALYTICS FROM PREVIOUS ARTICLES (SELF-IMPROVEMENT)
 headers = {"api-key": DEVTO_KEY, "Content-Type": "application/json"}
 try:
-    stats_res = requests.get("https://dev.to", headers=headers, timeout=15)
+    stats_res = requests.get(DEVTO_BASE + "/me/published", headers=headers, timeout=15)
     if stats_res.status_code == 200:
         articles_data = stats_res.json()[:5]
         summary = [f"Title: {a['title']} | Views: {a['page_views_count']} | Reactions: {a['positive_reactions_count']}" for a in articles_data]
@@ -69,8 +70,11 @@ Output strictly valid JSON with keys:
 """
 
 response = model.generate_content(prompt)
-clean_json = response.text.replace("```json", "").replace("```", "").strip()
-data = json.loads(clean_json)
+clean_json = response.text.strip()
+if clean_json.startswith("```"):
+    clean_json = clean_json.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+
+data = json.loads(clean_json, strict=False)
 
 # 5. HANDLE PERMISSION REQUESTS (IF ANY)
 if data.get("permission_request"):
@@ -88,7 +92,7 @@ article_payload = {
     }
 }
 
-pub_res = requests.post("https://dev.to", json=article_payload, headers=headers, timeout=20)
+pub_res = requests.post(DEVTO_BASE, json=article_payload, headers=headers, timeout=20)
 
 if pub_res.status_code in (200, 201):
     live_url = pub_res.json().get("url", "Published")
