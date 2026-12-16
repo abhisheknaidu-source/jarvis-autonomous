@@ -85,25 +85,32 @@ else:
 
 # 5. AUTO-PUBLISH #2 TO HASHNODE
 if HASHNODE_TOKEN and HASHNODE_PUB_ID:
-    hn_headers = {"Authorization": HASHNODE_TOKEN, "Content-Type": "application/json"}
-    hn_query = {
-        "query": "mutation PublishPost($input: PublishPostInput!) { publishPost(input: $input) { post { url } } }",
-        "variables": {
-            "input": {
-                "title": data["hashnode_title"],
-                "contentMarkdown": data["hashnode_markdown"],
-                "publicationId": HASHNODE_PUB_ID,
-                "tags": [{"slug": "ai", "name": "AI"}, {"slug": "productivity", "name": "Productivity"}]
+    try:
+        hn_headers = {"Authorization": HASHNODE_TOKEN.strip(), "Content-Type": "application/json"}
+        hn_query = {
+            "query": "mutation PublishPost($input: PublishPostInput!) { publishPost(input: $input) { post { url } } }",
+            "variables": {
+                "input": {
+                    "title": data["hashnode_title"],
+                    "contentMarkdown": data["hashnode_markdown"],
+                    "publicationId": HASHNODE_PUB_ID.strip(),
+                    "tags": [{"slug": "ai", "name": "AI"}, {"slug": "productivity", "name": "Productivity"}]
+                }
             }
         }
-    }
-    res2 = requests.post(HASHNODE_GQL, json=hn_query, headers=hn_headers, timeout=20)
-    if res2.status_code == 200 and "errors" not in res2.json():
-        url2 = res2.json()["data"]["publishPost"]["post"]["url"]
-        memory["published_articles"].append(f"[Hashnode] {data['hashnode_title']} ({url2})")
-        print(f"HASHNODE SUCCESS: {url2}")
-    else:
-        print(f"HASHNODE ERROR: {res2.text}")
+        res2 = requests.post(HASHNODE_GQL, json=hn_query, headers=hn_headers, timeout=20)
+        if res2.status_code == 200 and res2.text.strip():
+            res2_json = res2.json()
+            if "errors" not in res2_json:
+                url2 = res2_json["data"]["publishPost"]["post"]["url"]
+                memory["published_articles"].append(f"[Hashnode] {data['hashnode_title']} ({url2})")
+                print(f"HASHNODE SUCCESS: {url2}")
+            else:
+                print(f"HASHNODE API ERROR: {res2_json['errors']}")
+        else:
+            print(f"HASHNODE RESPONSE ({res2.status_code}): {res2.text[:200]}")
+    except Exception as e:
+        print(f"HASHNODE SKIPPED: {str(e)}")
 
 # 6. SAVE EVOLVED MEMORY
 memory["strategy"] = data["evolved_strategy"]
