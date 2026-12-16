@@ -9,7 +9,7 @@ DEVTO_KEY = os.environ.get("DEVTO_API_KEY")
 AFFILIATE_LINK = os.environ.get("AFFILIATE_LINK", "https://example.com")
 
 genai.configure(api_key=GEMINI_KEY)
-model = genai.GenerativeModel("gemini-2.5-flash")
+model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 MEMORY_FILE = "ai_memory.json"
 APPROVAL_FILE = "APPROVAL_NEEDED.txt"
