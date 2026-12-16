@@ -90,7 +90,7 @@ article_payload = {
 
 pub_res = requests.post("https://dev.to", json=article_payload, headers=headers, timeout=20)
 
-if pub_res.status_code in:
+if pub_res.status_code in (200, 201):
     live_url = pub_res.json().get("url", "Published")
     memory["published_articles"].append(f"{data['article_title']} ({live_url})")
     print(f"AUTONOMOUS PUBLISH SUCCESS: {live_url}")
