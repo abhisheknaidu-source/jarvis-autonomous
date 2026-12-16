@@ -1,0 +1,29 @@
+name: Jarvis 24/7 Autonomous Loop
+on:
+  schedule:
+    - cron: '0 */8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  autonomous-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: pip install google-generativeai requests
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          AFFILIATE_LINK: ${{ secrets.AFFILIATE_LINK }}
+        run: python agent.py
+      - run: |
+          git config user.name "JarvisAI"
+          git config user.email "jarvis@autonomous.local"
+          git add .
+          git commit -m "Jarvis autonomous cycle complete" || exit 0
+          git push
