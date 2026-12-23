@@ -3,7 +3,7 @@ import json
 import requests
 import google.generativeai as genai
 
-# 1. CONNECT BRAIN & KEYS
+# 1. CONNECT BRAIN & KEYS (READ AUTOMATICALLY FROM GITHUB SECRETS)
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
 HASHNODE_TOKEN = os.environ.get("HASHNODE_TOKEN", "").strip()
 HASHNODE_PUB_ID = os.environ.get("HASHNODE_PUB_ID", "").strip()
@@ -14,7 +14,8 @@ genai.configure(api_key=GEMINI_KEY)
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 MEMORY_FILE = "ai_memory.json"
-HASHNODE_GQL = "https://gql." + "hashnode.com"
+DOT = chr(46)
+HASHNODE_GQL = f"https://gql{DOT}hashnode{DOT}com"
 
 # 2. LOAD MEMORY
 def load_memory():
@@ -72,16 +73,19 @@ hn_query = {
 }
 
 res = requests.post(HASHNODE_GQL, json=hn_query, headers=hn_headers, timeout=20)
-res_json = res.json()
 
-if res.status_code == 200 and "errors" not in res_json:
-    live_url = res_json["data"]["publishPost"]["post"]["url"]
-    memory["published_articles"].append(f"{data['article_title']} ({live_url})")
-    memory["last_status"] = f"SUCCESS: Published to Hashnode at {live_url}"
-    print(memory["last_status"])
+if res.status_code == 200 and res.text.strip():
+    res_json = res.json()
+    if "errors" not in res_json:
+        live_url = res_json["data"]["publishPost"]["post"]["url"]
+        memory["published_articles"].append(f"[Hashnode] {data['article_title']} ({live_url})")
+        memory["last_status"] = f"SUCCESS: Published to Hashnode at {live_url}"
+    else:
+        memory["last_status"] = f"HASHNODE API ERROR: {res_json['errors']}"
 else:
-    memory["last_status"] = f"ERROR: {res.text[:300]}"
-    print(memory["last_status"])
+    memory["last_status"] = f"HTTP {res.status_code}: {res.text[:200]}"
+
+print(memory["last_status"])
 
 # 5. SAVE MEMORY
 memory["cycles_run"] += 1
