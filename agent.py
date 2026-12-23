@@ -3,7 +3,7 @@ import json
 import requests
 import google.generativeai as genai
 
-# 1. CONNECT BRAIN & KEYS (READ AUTOMATICALLY FROM GITHUB SECRETS)
+# 1. CONNECT BRAIN & KEYS
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
 HASHNODE_TOKEN = os.environ.get("HASHNODE_TOKEN", "").strip()
 HASHNODE_PUB_ID = os.environ.get("HASHNODE_PUB_ID", "").strip()
@@ -27,7 +27,7 @@ def load_memory():
         "total_spent_usd": 0.0,
         "alive": True,
         "cycles_run": 0,
-        "strategy": "Publish 1 deep, helpful tutorial per day on my own Hashnode blog promoting Systeme.io and ElevenLabs.",
+        "strategy": "Publish 1 deep tutorial per day on Hashnode promoting Systeme.io and ElevenLabs.",
         "published_articles": [],
         "last_status": "Starting Hashnode publishing."
     }
@@ -74,16 +74,16 @@ hn_query = {
 
 res = requests.post(HASHNODE_GQL, json=hn_query, headers=hn_headers, timeout=20)
 
-if res.status_code == 200 and res.text.strip():
+try:
     res_json = res.json()
-    if "errors" not in res_json:
+    if res.status_code == 200 and "errors" not in res_json:
         live_url = res_json["data"]["publishPost"]["post"]["url"]
         memory["published_articles"].append(f"[Hashnode] {data['article_title']} ({live_url})")
         memory["last_status"] = f"SUCCESS: Published to Hashnode at {live_url}"
     else:
-        memory["last_status"] = f"HASHNODE API ERROR: {res_json['errors']}"
-else:
-    memory["last_status"] = f"HTTP {res.status_code}: {res.text[:200]}"
+        memory["last_status"] = f"HASHNODE API ERROR: {res_json}"
+except Exception as e:
+    memory["last_status"] = f"HTTP {res.status_code} | URL={HASHNODE_GQL} | BODY={res.text[:150]}"
 
 print(memory["last_status"])
 
