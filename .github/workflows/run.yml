@@ -1,7 +1,7 @@
 name: Jarvis 24/7 Autonomous Loop
 on:
   schedule:
-    - cron: '0 */8 * * *'
+    - cron: '0 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -18,15 +18,14 @@ jobs:
       - run: pip install google-generativeai requests
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
-          AFFILIATE_LINK: ${{ secrets.AFFILIATE_LINK }}
           HASHNODE_TOKEN: ${{ secrets.HASHNODE_TOKEN }}
           HASHNODE_PUB_ID: ${{ secrets.HASHNODE_PUB_ID }}
+          AFFILIATE_LINK: ${{ secrets.AFFILIATE_LINK }}
           AFFILIATE_LINK_2: ${{ secrets.AFFILIATE_LINK_2 }}
         run: python agent.py
       - run: |
           git config user.name "JarvisAI"
           git config user.email "jarvis@autonomous.local"
           git add .
-          git commit -m "Jarvis autonomous cycle complete" || exit 0
+          git commit -m "Jarvis daily cycle complete" || exit 0
           git push
