@@ -71,7 +71,7 @@ Output strictly valid JSON with keys:
 response = model.generate_content(prompt)
 clean_json = response.text.strip()
 if clean_json.startswith("```"):
-    clean_json = clean_json.split("\n", 1).rsplit("```", 1)[0].strip()
+    clean_json = clean_json.split("\n", 1)[1].rsplit("```", 1)[0].strip()
 
 data = json.loads(clean_json, strict=False)
 
