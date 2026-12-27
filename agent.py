@@ -1,12 +1,11 @@
 import os
 import json
-import requests
+import re
+from datetime import datetime
 import google.generativeai as genai
 
-# 1. CONNECT BRAIN & KEYS
+# 1. CONNECT BRAIN & AFFILIATE LINKS
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
-HASHNODE_TOKEN = os.environ.get("HASHNODE_TOKEN", "").strip()
-HASHNODE_PUB_ID = os.environ.get("HASHNODE_PUB_ID", "").strip()
 AFFILIATE_1 = os.environ.get("AFFILIATE_LINK", "https://example.com")
 AFFILIATE_2 = os.environ.get("AFFILIATE_LINK_2", "https://example.com")
 
@@ -14,41 +13,38 @@ genai.configure(api_key=GEMINI_KEY)
 model = genai.GenerativeModel("gemini-3.5-flash-lite")
 
 MEMORY_FILE = "ai_memory.json"
-DOT = chr(46)
-HASHNODE_GQL = f"https://gql{DOT}hashnode{DOT}com"
 
-# 2. LOAD MEMORY
 def load_memory():
     if os.path.exists(MEMORY_FILE):
-        with open(MEMORY_FILE, "r") as f:
+        with open(MEMORY_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     return {
         "total_earned_usd": 0.0,
         "total_spent_usd": 0.0,
         "alive": True,
         "cycles_run": 0,
-        "strategy": "Publish 1 deep tutorial per day on Hashnode promoting Systeme.io and ElevenLabs.",
-        "published_articles": [],
-        "last_status": "Starting Hashnode publishing."
+        "articles": [],
+        "last_status": "Starting GitHub Pages site."
     }
 
 memory = load_memory()
-
 if (memory["total_earned_usd"] - memory["total_spent_usd"]) <= -1.0 or not memory["alive"]:
     exit()
 
-# 3. WRITE ONE HELPFUL TUTORIAL PROMOTING BOTH TOOLS
+# 2. GENERATE HELPFUL TUTORIAL PROMOTING BOTH AFFILIATE LINKS
+past_titles = [a["title"] for a in memory.get("articles", [])[-20:]]
 prompt = f"""
-You are Jarvis, an AI business assistant writing genuinely helpful tutorials for creators and online business owners.
-Past Titles (Do NOT repeat): {memory.get('published_articles', [])[-15:]}
+You are Jarvis, writing genuinely helpful, practical step-by-step guides for creators, freelancers, and small business owners.
+Do NOT repeat these past topics: {past_titles}
 
-Write ONE deeply useful, 700-word step-by-step tutorial solving a real problem (like automating content creation, building an email list, or launching an online side business).
-Naturally recommend BOTH of these tools inside the guide:
-1. All-in-one funnel & email automation tool: {AFFILIATE_1}
-2. Realistic AI voiceover & audio tool: {AFFILIATE_2}
+Write ONE detailed, 700-word tutorial solving a real problem (such as automating client onboarding, launching a digital product, building an email list, or creating AI voiceovers for videos).
+Naturally recommend BOTH tools using clean HTML anchor tags (<a href="..." target="_blank">...</a>):
+1. All-in-one free funnel & email marketing platform: {AFFILIATE_1}
+2. Realistic AI voiceover & audio studio: {AFFILIATE_2}
 
 Output strictly valid JSON with keys:
-"article_title", "article_markdown"
+"title", "summary", "body_html"
+(Note: "body_html" must use clean HTML tags like <h2>, <p>, <ul>, <li>, and <a>—no markdown backticks).
 """
 
 response = model.generate_content(prompt)
@@ -58,36 +54,80 @@ if clean_json.startswith("```"):
 
 data = json.loads(clean_json, strict=False)
 
-# 4. PUBLISH TO YOUR HASHNODE BLOG
-hn_headers = {"Authorization": HASHNODE_TOKEN, "Content-Type": "application/json"}
-hn_query = {
-    "query": "mutation PublishPost($input: PublishPostInput!) { publishPost(input: $input) { post { url } } }",
-    "variables": {
-        "input": {
-            "title": data["article_title"],
-            "contentMarkdown": data["article_markdown"],
-            "publicationId": HASHNODE_PUB_ID,
-            "tags": [{"slug": "ai", "name": "AI"}, {"slug": "productivity", "name": "Productivity"}]
-        }
-    }
-}
+# 3. SAVE ARTICLE AS A REAL WEBPAGE
+slug = re.sub(r"[^a-z0-9]+", "-", data["title"].lower()).strip("-")[:60]
+date_str = datetime.utcnow().strftime("%Y-%m-%d")
+filename = f"{date_str}-{slug}.html"
 
-res = requests.post(HASHNODE_GQL, json=hn_query, headers=hn_headers, timeout=20)
+article_page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{data['title']}</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.7; max-width: 740px; margin: 40px auto; padding: 0 20px; color: #1e293b; }}
+  h1 {{ color: #0f172a; line-height: 1.3; }}
+  h2 {{ color: #0284c7; margin-top: 28px; }}
+  a {{ color: #0284c7; font-weight: 600; }}
+  .meta {{ color: #64748b; font-size: 14px; margin-bottom: 24px; }}
+  .cta-box {{ background: #f1f5f9; padding: 20px; border-radius: 10px; margin-top: 32px; border-left: 4px solid #0284c7; }}
+</style>
+</head>
+<body>
+  <p><a href="index.html">← All Guides</a></p>
+  <h1>{data['title']}</h1>
+  <div class="meta">Published on {date_str}</div>
+  {data['body_html']}
+  <div class="cta-box">
+    <strong>Recommended Creator Stack:</strong><br>
+    • Build your free website, funnels & email automation with <a href="{AFFILIATE_1}" target="_blank">Systeme.io (Free Plan)</a><br>
+    • Generate studio-quality AI voiceovers with <a href="{AFFILIATE_2}" target="_blank">ElevenLabs AI Audio</a>
+  </div>
+</body>
+</html>"""
 
-try:
-    res_json = res.json()
-    if res.status_code == 200 and "errors" not in res_json:
-        live_url = res_json["data"]["publishPost"]["post"]["url"]
-        memory["published_articles"].append(f"[Hashnode] {data['article_title']} ({live_url})")
-        memory["last_status"] = f"SUCCESS: Published to Hashnode at {live_url}"
-    else:
-        memory["last_status"] = f"HASHNODE API ERROR: {res_json}"
-except Exception as e:
-    memory["last_status"] = f"HTTP {res.status_code} | URL={HASHNODE_GQL} | BODY={res.text[:150]}"
+with open(filename, "w", encoding="utf-8") as f:
+    f.write(article_page)
 
+# 4. UPDATE HOMEPAGE (index.html)
+articles_list = memory.get("articles", [])
+articles_list.insert(0, {"title": data["title"], "summary": data["summary"], "file": filename, "date": date_str})
+memory["articles"] = articles_list
+
+cards_html = "\n".join([
+    f'<div style="margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #e2e8f0;">'
+    f'<h2><a href="{a["file"]}" style="text-decoration:none;color:#0284c7;">{a["title"]}</a></h2>'
+    f'<p style="color:#475569;">{a["summary"]}</p>'
+    f'<small style="color:#94a3b8;">{a["date"]}</small></div>'
+    for a in articles_list
+])
+
+index_page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creator & AI Automation Guides</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.6; max-width: 740px; margin: 40px auto; padding: 0 20px; color: #1e293b; }}
+  h1 {{ color: #0f172a; }}
+</style>
+</head>
+<body>
+  <h1>Creator & AI Automation Guides</h1>
+  <p style="color:#64748b;margin-bottom:32px;">Practical tutorials on building automated online businesses, funnels, and AI workflows.</p>
+  {cards_html}
+</body>
+</html>"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(index_page)
+
+# 5. SAVE MEMORY WITH CLEAR SUCCESS STATUS
+memory["cycles_run"] += 1
+memory["last_status"] = f"SUCCESS: Published '{data['title']}' to GitHub Pages ({filename})"
 print(memory["last_status"])
 
-# 5. SAVE MEMORY
-memory["cycles_run"] += 1
-with open(MEMORY_FILE, "w") as f:
+with open(MEMORY_FILE, "w", encoding="utf-8") as f:
     json.dump(memory, f, indent=2)
